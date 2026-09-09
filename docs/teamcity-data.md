@@ -16,17 +16,17 @@ Prefer a read-only adapter outside the browser, with credentials in environment/
 
 Collect these fields per physical invocation:
 
-| Field | Purpose |
-| --- | --- |
-| Build ID, configuration ID and settings version | Stable identity; prevent counting reuse twice or mixing changed configurations |
-| Chain/run references, snapshot dependency IDs | Reconstruct dependency closure and shared invocations; inspect direct vs transitive links |
-| Trigger time/type, queue time, start/finish times | Distinguish arrival, dependency wait and eligible queue; include schedule, VCS, manual and retry triggers |
-| Agent ID, agent class, requirements and compatibility | Attribute occupied capacity and selection constraints |
-| Status, canceled/failed-to-start reason, composite flag | Separate work from aggregates and censored outcomes |
-| First fatal failure timestamp and actual stop timestamp | Measure useful failure feedback and cancellation latency separately |
-| Revision, branch, custom parameters, reuse/replacement linkage | Reconstruct suitable builds and supersession without assuming independent runs |
-| Shard/batch identity and logical parent | Separate reference per-shard runtime from composite duration |
-| Run/PR/engineer association where permitted | Estimate demand identities, retry causes and overlap without requiring individual productivity scoring |
+| Field                                                          | Purpose                                                                                                   |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| Build ID, configuration ID and settings version                | Stable identity; prevent counting reuse twice or mixing changed configurations                            |
+| Chain/run references, snapshot dependency IDs                  | Reconstruct dependency closure and shared invocations; inspect direct vs transitive links                 |
+| Trigger time/type, queue time, start/finish times              | Distinguish arrival, dependency wait and eligible queue; include schedule, VCS, manual and retry triggers |
+| Agent ID, agent class, requirements and compatibility          | Attribute occupied capacity and selection constraints                                                     |
+| Status, canceled/failed-to-start reason, composite flag        | Separate work from aggregates and censored outcomes                                                       |
+| First fatal failure timestamp and actual stop timestamp        | Measure useful failure feedback and cancellation latency separately                                       |
+| Revision, branch, custom parameters, reuse/replacement linkage | Reconstruct suitable builds and supersession without assuming independent runs                            |
+| Shard/batch identity and logical parent                        | Separate reference per-shard runtime from composite duration                                              |
+| Run/PR/engineer association where permitted                    | Estimate demand identities, retry causes and overlap without requiring individual productivity scoring    |
 
 The REST Build entity exposes identifiers, lifecycle timestamps, status, agent and compatibility fields, dependencies, trigger information, cancellation information, a composite flag, and statistics. First-failure timing and exact readiness may require additional event/log data; do not infer them from finish time alone. Runtime dependency responses can include transitive ancestors; use configuration edges to reconstruct the actual DAG. [TeamCity REST Build](https://www.jetbrains.com/help/teamcity/rest/build.html)
 
