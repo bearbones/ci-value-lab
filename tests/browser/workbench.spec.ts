@@ -115,3 +115,57 @@ test("viewport has no document overflow and numeric intervention updates", async
   );
   await expect(page.locator("#results")).toHaveAttribute("aria-busy", "false");
 });
+test("contribution graph traces variable paths and reconciles monthly and horizon costs", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await complete(page);
+  const initial = await page.locator('[data-cost="total"]').innerText();
+  await page.locator('.causal-node[data-causal-node="service"]').click();
+  await expect(page.locator(".causal-inspector h3")).toHaveText(
+    "Per-shard service",
+  );
+  await expect(
+    page.locator('.causal-node[data-causal-node="total"]'),
+  ).toHaveClass(/on-path/);
+  await expect(
+    page.locator('.causal-node[data-causal-node="fleet"]'),
+  ).toHaveClass(/off-path/);
+  await page.locator('.causal-node[data-causal-node="service"]').press("Enter");
+  await expect(
+    page.locator('.causal-node[data-causal-node="service"]'),
+  ).toBeFocused();
+  await page
+    .getByLabel("Cost comparison", { exact: true })
+    .selectOption("horizon");
+  await expect(page.locator('[data-cost="implementation"]')).toHaveText(
+    "$4,800.00",
+  );
+  expect(await page.locator('[data-cost="total"]').innerText()).not.toBe(
+    initial,
+  );
+  const money = (text: string) =>
+    Number(text.replace("−", "-").replace(/[$,]/g, ""));
+  const numbers = await page
+    .locator(".cost-reconciliation [data-cost]")
+    .allTextContents();
+  expect(
+    Math.abs(
+      numbers
+        .slice(0, 4)
+        .map(money)
+        .reduce((a, b) => a + b, 0) - money(numbers[4]),
+    ),
+  ).toBeLessThan(0.04);
+  await page.getByRole("button", { name: "Expand graph", exact: true }).click();
+  await expect(page.locator(".causal-section")).toHaveClass(/expanded/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".causal-section")).not.toHaveClass(/expanded/);
+  await page
+    .getByRole("button", { name: "3 → 1, same service time", exact: true })
+    .click();
+  await complete(page);
+  await expect(
+    page.locator('.causal-node[data-causal-node="work"] .causal-value'),
+  ).toHaveText("3 → 1 shards");
+});

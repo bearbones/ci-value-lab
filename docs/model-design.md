@@ -190,3 +190,11 @@ The simulator starts empty, warms up for configured days, then measures admitted
 5. **Behavior feedback**: opt-in PR/engineer agents with overlapping work, retry causes, context switches and measured turnaround-to-attention response. Keep fixed-demand comparison available.
 
 The first pivotal workplace inputs are exact chain topology and cancellation/reuse settings; arrival and timestamp samples; agent compatibility/cost basis; successful per-shard runtimes; and which attention assumptions stakeholders are willing to use. Aggregate mean/median figures can start exploration, but cannot certify an investment recommendation.
+
+## Interactive variable contribution graph
+
+The workbench opens with a selectable causal graph. Grouped input nodes expose individual values and provenance in their inspector; the work/service summaries follow the selected configuration while physical and cost totals include all jobs and pools. Selecting a node highlights its ancestors and descendants, without incorrectly including siblings that only share a downstream result. The build-configuration DAG remains available below it.
+
+Edges before valuation represent model dependencies, not additive financial attribution. Shards, work and capacity interact through the shared execution simulation; their independent savings cannot simply be summed. There is no implied percentage contribution from edge thickness. Quantifying per-variable dollar attribution would require a specified counterfactual method (such as ordered substitutions or a Shapley allocation), with an explicit treatment of interactions. This view does not claim to compute that allocation.
+
+The graph uses **scenario minus baseline** cost signs, the inverse of the savings ledger. The endpoint reconciles runner cost delta, engineering opportunity cost delta and incremental project costs. Monthly mode excludes one-time implementation; horizon mode multiplies recurring channels by the configured horizon and adds implementation once. Calculations preserve per-replication caps before averaging and sum full-precision values before currency rounding. The endpoint combines actual billing with assumed opportunity valuation; it is not solely an invoice delta. The existing changed-demand/failure-population limitation also appears in the graph.

@@ -1,3 +1,6 @@
+import { buildContributionGraph } from "./contributions";
+import type { ContributionGraph, CostPeriod } from "./contributions";
+import { renderContributionView } from "./contribution-view";
 import "./style.css";
 import { example, emptyScenario } from "./example";
 import {
@@ -222,6 +225,39 @@ function sweepChart(c: Comparison) {
     y = (v: number) => h - bottom - (v / max) * (h - top - bottom);
   return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Fleet sensitivity. Mean and p95 GC feedback minutes versus number of runners in the first pool.">${[0, 0.5, 1].map((t) => `<line x1="${left}" x2="${w - right}" y1="${y(max * t)}" y2="${y(max * t)}" stroke="#e2e8ee"/><text x="${left - 8}" y="${y(max * t) + 4}" text-anchor="end">${fmt(max * t, 0)}</text>`).join("")}<polyline fill="none" stroke="#869baf" stroke-width="2" stroke-dasharray="5 4" points="${c.sweep.map((v) => `${x(v.runners)},${y(v.p95)}`).join(" ")}"/><polyline fill="none" stroke="#7355ad" stroke-width="3" points="${c.sweep.map((v) => `${x(v.runners)},${y(v.feedback)}`).join(" ")}"/>${c.sweep.map((v) => `<circle cx="${x(v.runners)}" cy="${y(v.feedback)}" r="4" fill="#7355ad"><title>${v.runners} agents: mean ${fmt(v.feedback)} min, p95 ${fmt(v.p95)} min</title></circle><text x="${x(v.runners)}" y="${h - 14}" text-anchor="middle">${v.runners}</text>`).join("")}</svg>`;
 }
+let costPeriod: CostPeriod = "monthly",
+  causalSelected = "total",
+  causalExpanded = false;
+let causalGraph: ContributionGraph | null = null;
+let completedModel: Model | null = null,
+  completedScenario: Scenario | null = null;
+function renderCausal() {
+  const root = document.querySelector("#causal-root");
+  if (!root || !causalGraph) return;
+  const old = root.querySelector(".causal-scroll");
+  const left = old?.scrollLeft ?? 0,
+    top = old?.scrollTop ?? 0;
+  const outerTop = root.querySelector(".causal-section")?.scrollTop ?? 0;
+  root.innerHTML = renderContributionView(
+    causalGraph,
+    completedModel ?? model,
+    causalSelected,
+    causalExpanded,
+  );
+  const next = root.querySelector(".causal-scroll");
+  if (next) {
+    next.scrollLeft = left;
+    next.scrollTop = top;
+  }
+  const section = root.querySelector(".causal-section");
+  if (section) section.scrollTop = outerTop;
+  if (pending) {
+    const status = root.querySelector(".causal-status");
+    if (status)
+      status.textContent =
+        "Updating the graph; displayed results are from the previous simulation.";
+  }
+}
 function renderResults() {
   if (!comparison) return;
   const c = comparison,
@@ -267,13 +303,13 @@ function renderResults() {
         scenario.jobs[j.id].failureProbability !== j.failureProbability,
     ) || scenario.demandScale !== 1;
   document.querySelector("#results")!.innerHTML =
-    `<section class="chain-section"><div class="section-title"><h2>Gated commit chain</h2><span>Prerequisite → dependent</span></div>${graph()}<p class="help">Node labels show service at the reference mean, before queueing. ${model.chains
+    `<div id="causal-root"></div><details class="chain-section"><summary>Gated commit chain</summary><div class="section-title"><h2>Build dependencies</h2><span>Prerequisite → dependent</span></div>${graph()}<p class="help">Node labels show service at the reference mean, before queueing. ${model.chains
       .filter((x) => x.kind === "scheduled")
       .map(
         (x) =>
           `${esc(x.name)} shares the fleet (${x.dailyRuns}/day, offset ${fmt(x.minuteOfDay, 0)} min).`,
       )
-      .join(" ")}</p></section>
+      .join(" ")}</p></details>
   <section class="outcomes"><div class="section-title"><h2>What changes</h2><span>${runsNext} GC runs across ${model.simulation.replications} paired repetitions</span></div><div class="table-scroll"><table><thead><tr><th>Physical outcome</th><th>Baseline</th><th>Scenario</th><th>Change</th></tr></thead><tbody>
   ${row("Mean GC feedback", avg(allBase), avg(allNext))}${row("Median GC feedback", quantile(allBase, 0.5), quantile(allNext, 0.5))}${row("p95 GC feedback", quantile(allBase, 0.95), quantile(allNext, 0.95))}
   ${baseSuccess.length && nextSuccess.length ? row("Successful GC mean", avg(baseSuccess), avg(nextSuccess)) : '<tr><th>Successful GC mean</th><td colspan="3">No successful samples in at least one case</td></tr>'}
@@ -298,6 +334,14 @@ function renderResults() {
         `<tr><th>${esc(t.chain)} / ${esc(t.job)}.${t.shard + 1}</th><td>${esc(t.pool)}.${t.runner + 1}</td><td>${fmt(t.ready)}</td><td>${fmt(t.start)}</td><td>${fmt(t.end)}</td><td>${t.outcome}</td></tr>`,
     )
     .join("")}</tbody></table></div></details>`;
+  causalGraph = buildContributionGraph(
+    completedModel ?? model,
+    completedScenario ?? scenario,
+    c,
+    selected,
+    costPeriod,
+  );
+  renderCausal();
 }
 function run() {
   clearTimeout(timer);
@@ -305,6 +349,10 @@ function run() {
   const id = ++requestId;
   document.querySelector("#results")?.setAttribute("aria-busy", "true");
   status("Updating paired simulations…");
+  const graphStatus = document.querySelector(".causal-status");
+  if (graphStatus)
+    graphStatus.textContent =
+      "Updating the graph; displayed results are from the previous simulation.";
   timer = setTimeout(() => {
     worker?.terminate();
     worker = new Worker(new URL("./worker.ts", import.meta.url), {
@@ -314,11 +362,16 @@ function run() {
       if (data.id !== requestId) return;
       pending = false;
       if (data.error) {
+        comparison = null;
+        causalGraph = null;
+        document.querySelector("#results")!.innerHTML = "";
         status(data.error, true);
         document.querySelector("#results")?.setAttribute("aria-busy", "false");
         return;
       }
       comparison = data.result;
+      completedModel = structuredClone(model);
+      completedScenario = structuredClone(scenario);
       renderResults();
       document.querySelector("#results")?.setAttribute("aria-busy", "false");
       status(
@@ -327,6 +380,9 @@ function run() {
     };
     worker.onerror = () => {
       pending = false;
+      comparison = null;
+      causalGraph = null;
+      document.querySelector("#results")!.innerHTML = "";
       status(
         "The simulation worker failed. Reduce model size and retry.",
         true,
@@ -373,6 +429,23 @@ app.addEventListener("input", (event) => {
 });
 app.addEventListener("change", async (event) => {
   const el = event.target as HTMLInputElement;
+  if (el.id === "cost-period") {
+    costPeriod = el.value as CostPeriod;
+    if (comparison && !pending) {
+      causalGraph = buildContributionGraph(
+        completedModel ?? model,
+        completedScenario ?? scenario,
+        comparison,
+        selected,
+        costPeriod,
+      );
+      renderCausal();
+      document
+        .querySelector<HTMLSelectElement>("#cost-period")
+        ?.focus({ preventScroll: true });
+    }
+    return;
+  }
   if (el.id === "job-select") {
     selected = el.value;
     persist();
@@ -412,6 +485,24 @@ app.addEventListener("click", (event) => {
     "button",
   );
   if (!button) return;
+  if (button.dataset.causalNode) {
+    causalSelected = button.dataset.causalNode;
+    renderCausal();
+    document
+      .querySelector<HTMLButtonElement>(
+        `.causal-node[data-causal-node="${causalSelected}"]`,
+      )
+      ?.focus({ preventScroll: true });
+    return;
+  }
+  if (button.dataset.causalAction === "expand") {
+    causalExpanded = !causalExpanded;
+    renderCausal();
+    document
+      .querySelector<HTMLButtonElement>('[data-causal-action="expand"]')
+      ?.focus({ preventScroll: true });
+    return;
+  }
   if (button.dataset.load !== undefined) {
     scenario = structuredClone(saved[Number(button.dataset.load)]);
     render();
@@ -517,6 +608,32 @@ app.addEventListener("click", (event) => {
   }
   render();
   run();
+});
+app.addEventListener("keydown", (event) => {
+  if (causalExpanded && event.key === "Tab") {
+    const section = document.querySelector(".causal-section");
+    const focusables = Array.from(
+      section?.querySelectorAll<HTMLElement>(
+        'button,select,summary,[tabindex="0"]',
+      ) ?? [],
+    ).filter((el) => el.getClientRects().length > 0);
+    const first = focusables[0],
+      last = focusables.at(-1);
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  }
+  if (event.key === "Escape" && causalExpanded) {
+    causalExpanded = false;
+    renderCausal();
+    document
+      .querySelector<HTMLButtonElement>('[data-causal-action="expand"]')
+      ?.focus({ preventScroll: true });
+  }
 });
 render();
 run();
