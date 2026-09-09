@@ -6,21 +6,27 @@ A local web workbench for asking what CI improvements are worth: shard a job, ma
 
 ## Run locally
 
-Node.js 20.19+ or 22+ and npm are required.
+Python 3.10+ and a modern browser are sufficient. No npm, Node.js, pip, virtual environment, or build step is needed.
 
 ```sh
 git clone https://github.com/bearbones/ci-value-lab.git
 cd ci-value-lab
-npm ci
-npm run dev
+python3 serve.py
 ```
 
-Open the localhost URL printed by Vite (usually http://127.0.0.1:5173). The app computes in a browser worker; there is no backend, account, telemetry, external font, API key or TeamCity connection. After installing dependencies, local operation needs no internet. Documentation links open GitHub only when clicked. The dev server binds to loopback.
+Open http://127.0.0.1:5173. The Python standard-library server serves the checked-in HTML, CSS and native JavaScript modules. The simulation still runs locally in a browser worker. There is no backend computation, account, telemetry, external font, API key or TeamCity connection. Everything needed to use the app is in the checkout; operation needs no internet. Documentation links open GitHub only when clicked.
+
+The server binds only to loopback and exposes app assets, not the repository or local model exports. Use `python3 serve.py --port 5174` if the default port is occupied. Reload the browser after source edits; there is no build watcher. You can copy the repository directory directly to another machine.
+
+## Check changes
 
 ```sh
-npm run check     # deterministic engine tests, TypeScript, production build
-npm run preview   # serve a prior production build locally
+python3 tools/check.py
 ```
+
+This runs Python `unittest` checks and launches an **already-installed** Chrome, Chromium or Edge in a temporary profile. The browser executes the same simulation modules as the app, including the worker, accounting tests, pre-migration regression fixtures and desktop/mobile UI checks. A tiny repository-owned browser harness reports results to the Python launcher over loopback. No browser, driver, or package is downloaded.
+
+Use `--browser /path/to/chrome` or `CHROME_BIN` if discovery cannot find your browser. Missing browsers, module-load failures, failed assertions, and timeouts fail the full check. `python3 tools/check.py --python-only` explicitly runs only the server/source checks; it does **not** verify the JavaScript engine or UI. CI runs the full suite on Python 3.10 and 3.13 using the runner's installed Chrome.
 
 ## Explore
 
@@ -47,7 +53,7 @@ To mark real data, add an evidence entry. Missing evidence remains “example”
 }
 ```
 
-Use `src/example.ts` / the editable JSON as the schema example. The model supports arbitrary acyclic job graphs, up to 30 configurations and eight pools, exactly one GC chain and additional scheduled chains. More than 400 GC arrivals/day is rejected to bound interactive work; scale experiments or extend the engine deliberately. Scenarios support at most 16 shards and 64 agents per pool.
+Use `src/example.js` / the editable JSON as the schema example. The model supports arbitrary acyclic job graphs, up to 30 configurations and eight pools, exactly one GC chain and additional scheduled chains. More than 400 GC arrivals/day is rejected to bound interactive work; scale experiments or extend the engine deliberately. Scenarios support at most 16 shards and 64 agents per pool.
 
 ## What is implemented
 
@@ -69,11 +75,13 @@ The model design includes a staged path to empirical replay, calibration, TeamCi
 
 ## Structure
 
-- `src/model.ts`: equations, economics, input validation.
-- `src/simulate.ts`: pure event engine, distributions, paired comparisons.
-- `src/worker.ts`: cancellable background computation.
-- `src/main.ts`, `src/style.css`: local workbench and provenance UI.
-- `tests/`: exact accounting and scheduling fixtures; UI smoke coverage.
+- `src/model.js`: equations, economics, input validation.
+- `src/simulate.js`: pure event engine, distributions, paired comparisons.
+- `src/worker.js`: cancellable background computation.
+- `src/main.js`, `src/style.css`: local workbench and provenance UI.
+- `serve.py`: standard-library loopback asset server.
+- `tools/check.py`: standard-library test launcher.
+- `tests/`: engine and accounting fixtures, plain-browser UI checks, and Python server checks.
 - `docs/`: model decisions, data collection and design rationale.
 
 MIT licensed; copy, adapt or fork for internal use. Do not commit workplace exports to the public repository.
