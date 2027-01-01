@@ -31,6 +31,12 @@ test("reference formula, perfect sharding conserves work, setup is replicated", 
     assert.equal(service(j, { shards: 2 }), 6);
     assert.equal(service(j, { shards: 1, speedup: 2 }), 6);
 });
+test("a direct per-shard saving applies in full after sharding and speedup", () => {
+    const j = simple().jobs[0], change = { shards: 2, speedup: 2 };
+    j.overhead = 2;
+    const cutMinutes = 1;
+    assert.equal(service(j, { ...change, cutMinutes }), service(j, change) - cutMinutes);
+});
 test("three shards to one at equal wall time is a work improvement", () => {
     const j = simple().jobs[0];
     j.shards = 3;
