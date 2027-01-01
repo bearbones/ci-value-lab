@@ -159,6 +159,13 @@ test("baseline validation rejects cycles, missing pool, invalid statistics and n
     s.jobs.compile = { shards: 0 };
     assert.throws(() => validateScenario(s, example));
 });
+test("work finishing exactly at the horizon leaves no backlog", () => {
+    const m = simple();
+    const at = m.simulation.days * 24 * 60 - m.jobs[0].mean;
+    const r = simulate(m, emptyScenario(), 1, [{ ...one[0], at }]);
+    assert.equal(r.backlog, 0);
+    assert.equal(r.drainMinutes, 0);
+});
 test("cohort drains beyond horizon; utilization excludes post-horizon work", () => {
     const m = simple(), r = simulate(m, emptyScenario(), 1, [
         { at: 1435, chain: "gc", key: "late" },
