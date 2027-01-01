@@ -76,7 +76,7 @@ export function simulate(m, s, seed = m.simulation.seed, fixture) {
     m.jobs.forEach((j) => {
         r.jobQueues[j.id] = [];
     });
-    let cursor = 0, t = 0, steps = 0;
+    let cursor = 0, t = incoming.length ? incoming[0].at : 0, steps = 0;
     const record = (run, node, task, end, outcome) => {
         slots[node.job.pool][task.runner] = false;
         task.end = end;
@@ -97,7 +97,7 @@ export function simulate(m, s, seed = m.simulation.seed, fixture) {
         for (const run of active)
             for (const node of run.nodes)
                 for (const task of node.tasks) {
-                    if (task.state !== "running" || task.end > t + 1e-8)
+                    if (task.state !== "running" || task.end > t)
                         continue;
                     task.state = "done";
                     record(run, node, task, t, task.fails ? "failed" : "success");
@@ -121,7 +121,7 @@ export function simulate(m, s, seed = m.simulation.seed, fixture) {
                         }
                     }
                 }
-        while (cursor < incoming.length && incoming[cursor].at <= t + 1e-8) {
+        while (cursor < incoming.length && incoming[cursor].at <= t) {
             const arrival = incoming[cursor++], chain = m.chains.find((c) => c.id === arrival.chain);
             if (!chain)
                 throw new Error("Unknown fixture chain.");
