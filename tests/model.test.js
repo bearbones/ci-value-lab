@@ -264,3 +264,70 @@ test("per-run attention threshold and aggregate availability bound are explicit"
     assert.ok(economics(m, a, b, s).reclaimedHours <=
         m.demand.engineers * m.demand.activeHours * m.economics.workingDays);
 });
+test("near-simultaneous events never start before submission, truncate work, or delay starts on larger fleets", () => {
+    const m = simple();
+    m.demand.runsPerEngineerDay = 0;
+    m.jobs[0].mean = 2;
+    m.jobs[0].median = 2;
+    m.jobs[0].shards = 2;
+    m.chains.push({
+        id: "s1",
+        name: "First",
+        kind: "scheduled",
+        jobs: ["compile"],
+        dailyRuns: 1,
+        minuteOfDay: 0,
+    }, {
+        id: "s2",
+        name: "Second",
+        kind: "scheduled",
+        jobs: ["compile"],
+        dailyRuns: 1,
+        minuteOfDay: 4 + 5e-9,
+    });
+    const oneRunner = simulate(m, emptyScenario(), 1);
+    const s2One = oneRunner.traces.filter((t) => t.chain === "s2:0:0");
+    assert.equal(s2One.length, 2);
+    for (const tr of s2One) {
+        assert.ok(tr.ready >= tr.arrival, `ready ${tr.ready} < arrival ${tr.arrival}`);
+        assert.ok(tr.start >= tr.arrival, `start ${tr.start} < arrival ${tr.arrival}`);
+    }
+    const twoRunners = simulate(m, { ...emptyScenario(), runners: { linux: 2 } }, 1);
+    const s2Two = twoRunners.traces.filter((t) => t.chain === "s2:0:0");
+    for (let k = 0; k < 2; k++) {
+        assert.ok(s2Two[k].start <= s2One[k].start, `adding capacity delayed shard ${k}: ${s2Two[k].start} > ${s2One[k].start}`);
+    }
+
+    // A task finishing slightly after another event keeps its full duration and dependency ordering.
+    const d = simple();
+    d.demand.runsPerEngineerDay = 0;
+    d.pools[0].runners = 2;
+    const base = d.jobs[0];
+    d.jobs = [
+        { ...base, id: "a", mean: 2, median: 2, deps: [] },
+        { ...base, id: "b", mean: 1 + 5e-9, median: 1 + 5e-9, deps: [] },
+        { ...base, id: "c", mean: 1, median: 1, deps: ["b"] },
+    ];
+    d.chains[0].jobs = ["a"];
+    d.chains.push({
+        id: "sa",
+        name: "A",
+        kind: "scheduled",
+        jobs: ["a"],
+        dailyRuns: 1,
+        minuteOfDay: 0,
+    }, {
+        id: "sb",
+        name: "B",
+        kind: "scheduled",
+        jobs: ["b", "c"],
+        dailyRuns: 1,
+        minuteOfDay: 1,
+    });
+    const dr = simulate(d, emptyScenario(), 1);
+    const tb = dr.traces.find((t) => t.job === "b");
+    const tc = dr.traces.find((t) => t.job === "c");
+    assert.equal(tb.end - tb.start, 1 + 5e-9);
+    assert.ok(tc.ready >= tb.end);
+    assert.ok(tc.start >= tb.end);
+});
