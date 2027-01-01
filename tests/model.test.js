@@ -91,6 +91,16 @@ test("failure is early feedback, descendants skip, unrelated running work drains
     assert.equal(c.runnerHours.linux, 4 / 60);
     assert.deepEqual(c.gcFeedback, [2]);
 });
+test("a later failure on a parallel branch does not replace first failure feedback", () => {
+    const m = simple(), a = m.jobs[0];
+    m.pools[0].runners = 2;
+    a.failureProbability = 1;
+    a.failureFraction = 0.2;
+    m.jobs.push({ ...a, id: "other", failureFraction: 0.8 });
+    m.chains[0].jobs.push("other");
+    const r = simulate(m, emptyScenario(), 1, one);
+    assert.deepEqual(r.gcFeedback, [a.mean * a.failureFraction]);
+});
 test("scheduled chains compete for the same agents", () => {
     const m = simple();
     m.chains.push({
