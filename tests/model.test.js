@@ -331,3 +331,17 @@ test("near-simultaneous events never start before submission, truncate work, or 
     assert.ok(tc.ready >= tb.end);
     assert.ok(tc.start >= tb.end);
 });
+test("validation rejects non-string IDs, inherited names as IDs and unknown scenario keys", () => {
+    const named = (id) => {
+        const m = simple();
+        m.jobs[0].id = id;
+        m.chains[0].jobs = [id];
+        return m;
+    };
+    validateModel(named("package"));
+    for (const id of [123, true, ["compile"], "toString", "valueOf"])
+        assert.throws(() => validateModel(named(id)));
+    const s = emptyScenario();
+    s.jobs.compile = { toString: 42 };
+    assert.throws(() => validateScenario(s, example));
+});

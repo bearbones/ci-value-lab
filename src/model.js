@@ -65,10 +65,13 @@ export function validateModel(input) {
     const ids = (items, label) => {
         const seen = new Set();
         for (const x of items) {
+            // Results are keyed by ID, so names every object inherits are reserved.
             check(x &&
+                typeof x.id === "string" &&
                 /^[a-zA-Z0-9_-]{1,60}$/.test(x.id) &&
                 !seen.has(x.id) &&
-                !["__proto__", "prototype", "constructor"].includes(x.id), `${label} IDs must be unique letters, numbers, dashes or underscores.`);
+                x.id !== "prototype" &&
+                !(x.id in {}), `${label} IDs must be unique letters, numbers, dashes or underscores.`);
             check(typeof x.name === "string" && x.name.length <= 200, `${label} name is required.`);
             seen.add(x.id);
         }
@@ -188,7 +191,7 @@ export function validateScenario(s, m) {
                 failureProbability: [0, 1],
                 failureFraction: [0.001, 1],
             };
-            if (!bounds[key] ||
+            if (!Object.hasOwn(bounds, key) ||
                 typeof v !== "number" ||
                 !Number.isFinite(v) ||
                 v < bounds[key][0] ||
