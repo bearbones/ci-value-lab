@@ -48,6 +48,14 @@ test("one agent serializes concurrent arrivals; two agents remove their queue", 
     assert.deepEqual(b.gcFeedback, [10, 10]);
     assert.equal(b.runnerHours.linux, a.runnerHours.linux);
 });
+test("a dependent listed before its prerequisite starts as soon as the prerequisite finishes", () => {
+    const m = simple(), parent = m.jobs[0];
+    m.jobs.push({ ...parent, id: "package", deps: [parent.id] });
+    m.chains[0].jobs.unshift("package");
+    const r = simulate(m, emptyScenario(), 1, one);
+    assert.deepEqual(r.gcFeedback, [2 * parent.mean]);
+    assert.deepEqual(r.jobQueues.package, [0]);
+});
 test("diamond joins wait for the slow branch; saving off-path work need not improve feedback", () => {
     const m = simple(), a = m.jobs[0];
     m.pools[0].runners = 4;
