@@ -28,7 +28,7 @@ export function arrivals(m, s, seed) {
     for (let day = 0; day < m.simulation.days + m.simulation.warmupDays; day++) {
         const count = Math.floor(daily) + (uniform(seed, `count:${day}`) < daily % 1 ? 1 : 0);
         for (let i = 0; i < count; i++) {
-            const key = `gc:${day}:${i}`, burst = uniform(seed, key + ":burst") < m.demand.burst;
+            const key = `${gc.id}:${day}:${i}`, burst = uniform(seed, key + ":burst") < m.demand.burst;
             const offset = burst
                 ? m.demand.activeHours *
                     60 *

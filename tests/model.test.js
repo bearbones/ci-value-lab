@@ -2,7 +2,7 @@ import { test } from "./harness.js";
 import assert from "./assert.js";
 import { example, emptyScenario } from "../src/example.js";
 import { avg, economics, infrastructure, service, validateModel, validateScenario, } from "../src/model.js";
-import { simulate, sampleService } from "../src/simulate.js";
+import { arrivals, simulate, sampleService } from "../src/simulate.js";
 function simple() {
     const m = structuredClone(example);
     m.pools = m.pools.slice(0, 1);
@@ -344,4 +344,39 @@ test("validation rejects non-string IDs, inherited names as IDs and unknown scen
     const s = emptyScenario();
     s.jobs.compile = { toString: 42 };
     assert.throws(() => validateScenario(s, example));
+});
+test("GC and scheduled arrivals keep distinct run keys even when a scheduled chain is named gc", () => {
+    const m = simple();
+    m.pools[0].runners = 4;
+    m.jobs[0].mean = 12;
+    m.jobs[0].median = 10;
+    m.jobs[0].overhead = 2;
+    m.demand.engineers = 1;
+    m.demand.runsPerEngineerDay = 1;
+    m.chains = [
+        {
+            id: "commit",
+            name: "Commit",
+            kind: "gc",
+            jobs: ["compile"],
+            dailyRuns: 0,
+            minuteOfDay: 0,
+        },
+        {
+            id: "gc",
+            name: "Scheduled GC",
+            kind: "scheduled",
+            jobs: ["compile"],
+            dailyRuns: 1,
+            minuteOfDay: 60,
+        },
+    ];
+    validateModel(m);
+    const arr = arrivals(m, emptyScenario(), 1);
+    assert.equal(arr.length, 2);
+    assert.equal(new Set(arr.map((a) => a.key)).size, 2);
+    const r = simulate(m, emptyScenario(), 1);
+    assert.equal(r.traces.length, 2);
+    assert.equal(new Set(r.traces.map((t) => t.chain)).size, 2);
+    assert.ok(r.traces[0].end - r.traces[0].start !== r.traces[1].end - r.traces[1].start);
 });
