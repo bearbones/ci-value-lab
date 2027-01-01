@@ -65,6 +65,9 @@ test("dependency path excludes siblings and final additive edges exactly reconci
     assert.equal(path.nodes.has("investment"), false);
     const final = g.edges.filter((e) => e.to === "total");
     assert.equal(final.length, 3);
+    assert.equal(final.find((e) => e.from === "runner-cost").amount, g.costs.runner);
+    assert.equal(final.find((e) => e.from === "labor-cost").amount, g.costs.labor);
+    assert.equal(final.find((e) => e.from === "investment").amount, g.costs.maintenance + g.costs.implementation);
     assert.ok(Math.abs(final.reduce((sum, e) => sum + e.amount, 0) - g.costs.total) <
         1e-8);
     for (const e of g.edges) {
