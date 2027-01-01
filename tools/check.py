@@ -66,7 +66,8 @@ def run_browser(binary, timeout=180):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        with tempfile.TemporaryDirectory(prefix='ci-value-lab-check-') as profile:
+        # Chrome's helper processes can still write here just after the browser exits.
+        with tempfile.TemporaryDirectory(prefix='ci-value-lab-check-', ignore_cleanup_errors=True) as profile:
             log = tempfile.TemporaryFile(mode='w+')
             url = f'http://127.0.0.1:{server.server_port}/tests/runner.html?token={token}'
             command = [binary, '--headless', '--disable-gpu', '--no-first-run',
