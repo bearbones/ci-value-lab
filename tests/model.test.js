@@ -91,6 +91,16 @@ test("failure is early feedback, descendants skip, unrelated running work drains
     assert.equal(c.runnerHours.linux, 4 / 60);
     assert.deepEqual(c.gcFeedback, [2]);
 });
+test("earlier failure detection shortens one shard while its siblings drain", () => {
+    const m = simple(), j = m.jobs[0], s = emptyScenario();
+    Object.assign(j, { shards: 3, overhead: 2, failureProbability: 1, failureFraction: 1 });
+    s.runners.linux = j.shards;
+    s.jobs.compile = { failureFraction: 0.25 };
+    const r = simulate(m, s, 1, one);
+    const detection = j.mean * s.jobs.compile.failureFraction;
+    assert.deepEqual(r.gcFeedback, [detection]);
+    assert.ok(Math.abs(r.runnerHours.linux * 60 - (detection + (j.shards - 1) * j.mean)) < 1e-9);
+});
 test("a later failure on a parallel branch does not replace first failure feedback", () => {
     const m = simple(), a = m.jobs[0];
     m.pools[0].runners = 2;
